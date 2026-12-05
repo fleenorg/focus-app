@@ -22,6 +22,19 @@ export function loadYoutubeIframeApi(): Promise<void> {
       'script[src="https://www.youtube.com/iframe_api"]',
     );
     if (existing) {
+      const startedAt = Date.now();
+      const waitForExistingApi = window.setInterval(() => {
+        if (window.YT?.Player) {
+          window.clearInterval(waitForExistingApi);
+          resolve();
+          return;
+        }
+        if (Date.now() - startedAt > 10_000) {
+          window.clearInterval(waitForExistingApi);
+          loadPromise = null;
+          reject(new Error("The YouTube player took too long to start."));
+        }
+      }, 50);
       return;
     }
 

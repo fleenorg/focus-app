@@ -64,6 +64,14 @@ export interface MusicPrefs {
   collapsed: boolean;
 }
 
+export interface SavedMusicItem {
+  id: string;
+  kind: "video" | "playlist";
+  url: string;
+  title: string;
+  savedAt: number;
+}
+
 export interface UiPrefs {
   musicCollapsed: boolean;
 }

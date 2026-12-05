@@ -89,7 +89,7 @@ export function parseYouTubeUrl(
   const playlistId = url.searchParams.get("list");
   const isPlaylistPath = path === "/playlist" || path.endsWith("/playlist");
 
-  if (isPlaylistPath) {
+  if (isPlaylistPath || (playlistId && !url.searchParams.get("v"))) {
     if (!playlistId || !PLAYLIST_ID.test(playlistId)) {
       return {
         ok: false,

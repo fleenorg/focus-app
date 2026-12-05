@@ -2,10 +2,11 @@
 
 import { APP } from "@/config/app";
 import { cn } from "@/lib/cn";
-import { BarChart3, Settings, Timer } from "lucide-react";
+import { BarChart3, Music, Settings, Timer } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ThemeToggle } from "@/features/app/ThemeToggle";
+import { useGuestApp } from "@/features/app/GuestAppProvider";
 
 const links = [
   { href: "/", label: "Focus", icon: Timer },
@@ -15,6 +16,11 @@ const links = [
 
 export function Header() {
   const pathname = usePathname();
+  const { savedMusic } = useGuestApp();
+
+  const visibleLinks = savedMusic.length > 0
+    ? [...links.slice(0, 1), { href: "/music", label: "Music", icon: Music }, ...links.slice(1)]
+    : links;
 
   return (
     <header className="border-b border-border bg-surface/80 backdrop-blur-sm">
@@ -31,7 +37,7 @@ export function Header() {
           </span>
         </Link>
         <nav aria-label="Primary" className="flex items-center gap-1">
-          {links.map((link) => {
+          {visibleLinks.map((link) => {
             const Icon = link.icon;
             const active = pathname === link.href;
             return (
