@@ -29,6 +29,7 @@ import type {
   Task,
   TimerSettings,
   TimerState,
+  SavedMusicItem,
 } from "@/types/domain";
 import {
   createContext,
@@ -52,6 +53,7 @@ interface GuestAppValue {
   lastCompletedAt: number | null;
   musicUrl: string;
   musicCollapsed: boolean;
+  savedMusic: SavedMusicItem[];
   dispatchTimer: (action: TimerAction) => void;
   updateSettings: (settings: TimerSettings) => void;
   addTask: (title: string) => void;
@@ -62,12 +64,14 @@ interface GuestAppValue {
   selectTask: (id: string | null) => void;
   setMusicUrl: (url: string) => void;
   setMusicCollapsed: (collapsed: boolean) => void;
+  saveMusic: (item: Omit<SavedMusicItem, "id" | "savedAt">) => void;
+  deleteSavedMusic: (id: string) => void;
   resetLocalData: () => void;
 }
 
 const GuestAppContext = createContext<GuestAppValue | null>(null);
 
-function parseMusicState(value: unknown): { lastUrl: string; collapsed: boolean } | null {
+function parseMusicState(value: unknown): { lastUrl: string; collapsed: boolean; saved: SavedMusicItem[] } | null {
   if (!isRecord(value)) {
     return null;
   }
@@ -78,6 +82,16 @@ function parseMusicState(value: unknown): { lastUrl: string; collapsed: boolean 
   return {
     lastUrl,
     collapsed: asBoolean(value.collapsed, false),
+    saved: Array.isArray(value.saved)
+      ? value.saved.filter((item): item is SavedMusicItem =>
+          isRecord(item) &&
+          typeof item.id === "string" &&
+          (item.kind === "video" || item.kind === "playlist") &&
+          typeof item.url === "string" &&
+          typeof item.title === "string" &&
+          typeof item.savedAt === "number",
+        )
+      : [],
   };
 }
 
@@ -106,6 +120,7 @@ export function GuestAppProvider({ children }: { children: React.ReactNode }) {
   const [lastCompletedAt, setLastCompletedAt] = useState<number | null>(null);
   const [musicUrl, setMusicUrlState] = useState("");
   const [musicCollapsed, setMusicCollapsedState] = useState(false);
+  const [savedMusic, setSavedMusic] = useState<SavedMusicItem[]>([]);
   const timerRef = useRef(timer);
   const settingsRef = useRef(settings);
   const tasksRef = useRef(tasks);
@@ -214,6 +229,7 @@ useLayoutEffect(() => {
     setSessions(storedSessions);
     setMusicUrlState(storedMusic?.lastUrl ?? "");
     setMusicCollapsedState(storedMusic?.collapsed ?? false);
+    setSavedMusic(storedMusic?.saved ?? []);
     setActiveTaskId(activeTaskIdFrom(storedUi, storedTasks));
 
     const initialTimer = storedTimer ?? createInitialTimerState(storedSettings);
@@ -235,7 +251,7 @@ useLayoutEffect(() => {
     writeJson(STORAGE_KEYS.settings, settings);
     writeJson(STORAGE_KEYS.tasks, tasks);
     writeJson(STORAGE_KEYS.sessions, sessions);
-    writeJson(STORAGE_KEYS.music, { lastUrl: musicUrl, collapsed: musicCollapsed });
+    writeJson(STORAGE_KEYS.music, { lastUrl: musicUrl, collapsed: musicCollapsed, saved: savedMusic });
     writeJson(STORAGE_KEYS.ui, { activeTaskId });
 
     
@@ -247,6 +263,7 @@ useLayoutEffect(() => {
     sessions,
     musicUrl,
     musicCollapsed,
+    savedMusic,
     activeTaskId,
   ]);
 
@@ -346,6 +363,20 @@ useLayoutEffect(() => {
     setMusicCollapsedState(collapsed);
   }, []);
 
+  const saveMusic = useCallback((item: Omit<SavedMusicItem, "id" | "savedAt">) => {
+    setSavedMusic((current) => {
+      const existing = current.find((saved) => saved.url === item.url);
+      if (existing) {
+        return current.map((saved) => saved.id === existing.id ? { ...saved, ...item } : saved);
+      }
+      return [{ ...item, id: createId(), savedAt: Date.now() }, ...current];
+    });
+  }, []);
+
+  const deleteSavedMusic = useCallback((id: string) => {
+    setSavedMusic((current) => current.filter((item) => item.id !== id));
+  }, []);
+
   const resetLocalData = useCallback(() => {
     Object.values(STORAGE_KEYS).forEach((key) => removeItem(key));
     const nextSettings = { ...DEFAULT_TIMER_SETTINGS };
@@ -362,6 +393,7 @@ useLayoutEffect(() => {
     setLastCompletedAt(null);
     setMusicUrlState("");
     setMusicCollapsedState(false);
+    setSavedMusic([]);
     notify("Local data has been cleared");
   }, [notify]);
 
@@ -377,6 +409,7 @@ useLayoutEffect(() => {
       lastCompletedAt,
       musicUrl,
       musicCollapsed,
+      savedMusic,
       dispatchTimer,
       updateSettings,
       addTask,
@@ -387,6 +420,8 @@ useLayoutEffect(() => {
       selectTask,
       setMusicUrl,
       setMusicCollapsed,
+      saveMusic,
+      deleteSavedMusic,
       resetLocalData,
     }),
     [
@@ -400,6 +435,7 @@ useLayoutEffect(() => {
       lastCompletedAt,
       musicUrl,
       musicCollapsed,
+      savedMusic,
       dispatchTimer,
       updateSettings,
       addTask,
@@ -410,6 +446,8 @@ useLayoutEffect(() => {
       selectTask,
       setMusicUrl,
       setMusicCollapsed,
+      saveMusic,
+      deleteSavedMusic,
       resetLocalData,
     ],
   );

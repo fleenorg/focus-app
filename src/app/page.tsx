@@ -1,4 +1,3 @@
-import { FocusMusic } from "@/features/music/FocusMusic";
 import { DailySummary } from "@/features/sessions/DailySummary";
 import { TaskPanel } from "@/features/tasks/TaskPanel";
 import { TimerPanel } from "@/features/timer/TimerPanel";
@@ -12,7 +11,7 @@ export default function Home() {
       </section>
       <aside className="space-y-6 lg:col-span-5">
         <TaskPanel />
-        <FocusMusic />
+        <div id="music-dock" />
       </aside>
     </div>
   );

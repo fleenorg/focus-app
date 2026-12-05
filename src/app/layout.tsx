@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: `${APP.name} · Focus timer`,
+  title: `Deep Focus`,
   description: APP.description,
 };
 

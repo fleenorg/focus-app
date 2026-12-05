@@ -1,19 +1,19 @@
 export const APP = {
-  name: "Lumen",
+  name: "Deep Mind Focus",
   tagline: "Calm focus for study and deep work",
   description:
-    "A guest-first Pomodoro timer with tasks, focus music, and session statistics. Data stays in this browser until you choose otherwise.",
+    "Pomodoro timer with tasks, focus music, and session statistics. Data stays in this browser until you choose otherwise.",
 } as const;
 
 export const DEFAULT_TIMER_SETTINGS = {
-  focusMinutes: 25,
+  focusMinutes: 33,
   shortBreakMinutes: 5,
   longBreakMinutes: 15,
   longBreakInterval: 4,
   soundEnabled: false,
   notificationsEnabled: false,
   theme: "dark",
-  timerStyle: "classic",
+  timerStyle: "flip",
   quickAddThresholdMinutes: 5,
 } as const;
 

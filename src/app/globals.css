@@ -164,6 +164,7 @@ html.theme-transition *::after {
   transform-origin: center top;
   transform: rotateX(90deg);
   animation: flip-back 0.35s ease-out forwards;
+  background: #1d1d1d;
 }
 
 .flip-leaf-back span {

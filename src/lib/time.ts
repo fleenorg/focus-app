@@ -48,6 +48,11 @@ export function formatDurationMinutes(ms: number): string {
   return `${minutes}m`;
 }
 
+export function formatRemainingMinutes(ms: number): string {
+  const minutes = Math.ceil(Math.max(0, ms) / 60_000);
+  return minutes < 1 ? "<1 minute" : `${minutes} min left`;
+}
+
 export function localDateKey(timestamp: number): string {
   const date = new Date(timestamp);
   const year = date.getFullYear();
@@ -93,9 +98,10 @@ export function formatDocumentTitle(
   if (timer.status === "idle") {
     return appName;
   }
-  const clock = formatCountdown(timer.remainingMs);
+  const session = runningSessionTitle(timer.sessionType);
+  const remaining = formatRemainingMinutes(timer.remainingMs);
   if (timer.status === "paused") {
-    return `(Paused) ${clock} | ${appName}`;
+    return `(Paused) ${session} - ${remaining}`;
   }
-  return `(${clock}) ${runningSessionTitle(timer.sessionType)} | ${appName}`;
+  return `${session} - ${remaining}`;
 }
