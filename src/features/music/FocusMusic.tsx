@@ -14,6 +14,7 @@ import { parseYouTubeUrl, playerErrorMessage } from "./youtube";
 
 export function FocusMusic({ showSavedLibrary = true }: { showSavedLibrary?: boolean }) {
   const pathname = usePathname();
+  const showLibrary = showSavedLibrary && pathname !== "/";
   const [dock, setDock] = useState<HTMLElement | null>(null);
   const {
     musicUrl,
@@ -245,7 +246,7 @@ export function FocusMusic({ showSavedLibrary = true }: { showSavedLibrary?: boo
             Clear
           </Button>
         ) : null}
-        {showSavedLibrary && savedMusic.length > 0 ? (
+        {showLibrary && savedMusic.length > 0 ? (
           <div className="mt-5 border-t border-border pt-4">
             <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
               Saved music
