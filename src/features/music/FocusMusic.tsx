@@ -282,5 +282,11 @@ export function FocusMusic({ showSavedLibrary = true }: { showSavedLibrary?: boo
     </Card>
   );
 
-  return dock ? createPortal(card, dock) : card;
+  if (pathname === "/") {
+    return dock ? createPortal(card, dock) : card;
+  }
+
+  // Keep the player mounted across navigation so playback can continue, while
+  // showing its controls only on Focus and Music.
+  return pathname === "/music" ? card : <div className="hidden">{card}</div>;
 }
