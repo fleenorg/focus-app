@@ -5,17 +5,19 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useGuestApp } from "@/features/app/GuestAppProvider";
 import { cn } from "@/lib/cn";
-import { ChevronDown, ChevronUp } from "lucide-react";
-import { FormEvent, useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, Pause, Play, SkipBack, SkipForward, Shuffle } from "lucide-react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import { loadYoutubeIframeApi } from "./loadYoutubeApi";
 import { parseYouTubeUrl, playerErrorMessage } from "./youtube";
+import { useMusicPlayback } from "./MusicPlaybackContext";
 
 export function FocusMusic({ showSavedLibrary = true }: { showSavedLibrary?: boolean }) {
   const pathname = usePathname();
   const showLibrary = showSavedLibrary && pathname !== "/";
-  const [dock, setDock] = useState<HTMLElement | null>(null);
+  const [portalMount, setPortalMount] = useState<HTMLElement | null>(null);
+  const portalMountRef = useRef<HTMLElement | null>(null);
   const {
     musicUrl,
     musicCollapsed,
@@ -31,29 +33,95 @@ export function FocusMusic({ showSavedLibrary = true }: { showSavedLibrary?: boo
   const [title, setTitle] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [suggestSave, setSuggestSave] = useState(false);
-  const hostId = useId().replace(/:/g, "");
   const playerRef = useRef<YT.Player | null>(null);
+  const playerContainerRef = useRef<HTMLDivElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const reservedSlotRef = useRef<{ element: HTMLElement; originalMinHeight: string } | null>(null);
+  const { setTrack, setShuffled, registerControls, playing, hasMedia, canSkip, shuffled, toggle, next, previous, shuffle } = useMusicPlayback();
+
+  const syncPlayer = (player: YT.Player) => {
+    const videoTitle = player.getVideoData().title;
+    const state = player.getPlayerState();
+    const playlist = player.getPlaylist();
+    setTitle(videoTitle || null);
+    setTrack(videoTitle || null, state === YT.PlayerState.PLAYING || state === YT.PlayerState.BUFFERING, true, Boolean(playlist && playlist.length > 1));
+  };
 
   useEffect(() => {
-    // Keep this component mounted in the app shell while placing its card in
-    // the Focus page's right column when that slot exists.
-    const frame = requestAnimationFrame(() => {
-      setDock(document.getElementById("music-dock"));
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [pathname]);
+    const mount = document.createElement("div");
+    document.getElementById("music-portal-root")?.appendChild(mount);
+    portalMountRef.current = mount;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPortalMount(mount);
+    return () => {
+      mount.remove();
+      portalMountRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const mount = portalMountRef.current;
+    if (!mount) return;
+    let activeSlot: HTMLElement | null = null;
+    const updatePosition = () => {
+      const slot = pathname === "/"
+        ? document.getElementById("music-dock")
+        : pathname === "/music"
+          ? document.getElementById("music-page-player")
+          : null;
+      if (reservedSlotRef.current && reservedSlotRef.current.element !== slot) {
+        reservedSlotRef.current.element.style.minHeight = reservedSlotRef.current.originalMinHeight;
+        reservedSlotRef.current = null;
+      }
+      activeSlot = slot;
+      if (!slot) {
+        mount.style.visibility = "hidden";
+        mount.style.left = "-10000px";
+        return;
+      }
+      const rect = slot.getBoundingClientRect();
+      mount.style.visibility = "visible";
+      mount.style.left = `${rect.left}px`;
+      mount.style.top = `${rect.top}px`;
+      mount.style.width = `${rect.width}px`;
+      mount.style.position = "fixed";
+      if (cardRef.current) {
+        const height = cardRef.current.getBoundingClientRect().height;
+        if (!reservedSlotRef.current) {
+          reservedSlotRef.current = { element: slot, originalMinHeight: slot.style.minHeight };
+        }
+        slot.style.minHeight = `${height}px`;
+      }
+    };
+    updatePosition();
+    const observer = new ResizeObserver(updatePosition);
+    if (cardRef.current) observer.observe(cardRef.current);
+    if (activeSlot) observer.observe(activeSlot);
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+      if (reservedSlotRef.current) {
+        reservedSlotRef.current.element.style.minHeight = reservedSlotRef.current.originalMinHeight;
+        reservedSlotRef.current = null;
+      }
+    };
+  }, [pathname, portalMount, musicCollapsed, loadedUrl, savedMusic.length]);
+
+  useEffect(() => () => {
+    playerRef.current?.destroy();
+    playerRef.current = null;
+    setTrack(null, false, false, false);
+    setShuffled(false);
+    registerControls(null);
+  }, [registerControls, setShuffled, setTrack]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setDraft(musicUrl);
   }, [musicUrl]);
-
-  useEffect(() => {
-    return () => {
-      playerRef.current?.destroy();
-      playerRef.current = null;
-    };
-  }, []);
 
   const loadSource = async (url: string) => {
     const parsed = parseYouTubeUrl(url);
@@ -63,6 +131,9 @@ export function FocusMusic({ showSavedLibrary = true }: { showSavedLibrary?: boo
       setTitle(null);
       playerRef.current?.destroy();
       playerRef.current = null;
+      playerContainerRef.current?.replaceChildren();
+      setTrack(null, false, false, false);
+      registerControls(null);
       setLoadedUrl("");
       return;
     }
@@ -71,45 +142,57 @@ export function FocusMusic({ showSavedLibrary = true }: { showSavedLibrary?: boo
     setBusy(true);
     setSuggestSave(false);
     setMusicUrl(url);
-
-    if (parsed.value.kind === "playlist") {
-      playerRef.current?.destroy();
-      playerRef.current = null;
-      setTitle("YouTube playlist");
-      setLoadedUrl(url);
-      setBusy(false);
-      return;
-    }
+    setTrack(null, false, false, false);
+    setShuffled(false);
+    registerControls(null);
+    setTitle(null);
 
     try {
       await loadYoutubeIframeApi();
       playerRef.current?.destroy();
-      playerRef.current = new YT.Player(hostId, {
+      const container = playerContainerRef.current;
+      if (!container) throw new Error("The YouTube player could not be mounted.");
+      const target = document.createElement("div");
+      target.className = "h-full w-full";
+      container.replaceChildren(target);
+      playerRef.current = new YT.Player(target, {
         height: "100%",
         width: "100%",
-        videoId: parsed.value.kind === "video" ? parsed.value.videoId : undefined,
+        ...(parsed.value.kind === "video" ? { videoId: parsed.value.videoId } : {}),
         playerVars: {
           autoplay: 0,
           modestbranding: 1,
           rel: 0,
           playsinline: 1,
           origin: window.location.origin,
+          ...(parsed.value.kind === "playlist" ? { listType: "playlist" as const, list: parsed.value.playlistId } : {}),
         },
         events: {
           onReady: (event) => {
-            const videoTitle = event.target.getVideoData().title;
-            setTitle(videoTitle || (parsed.value.kind === "playlist" ? "YouTube playlist" : null));
+            syncPlayer(event.target);
             setSuggestSave(
               parsed.value.kind === "video" &&
                 (event.target as YT.Player & { getDuration: () => number }).getDuration() >=
                   45 * 60,
             );
             setBusy(false);
+            registerControls({
+              play: () => event.target.playVideo(),
+              pause: () => event.target.pauseVideo(),
+              next: () => event.target.nextVideo(),
+              previous: () => event.target.previousVideo(),
+              shuffle: (enabled) => event.target.setShuffle(enabled),
+              loadUrl: (nextUrl) => void loadSource(nextUrl),
+              playQueue: (videoIds) => event.target.loadPlaylist({ listType: "playlist", list: videoIds }),
+            });
           },
+          onStateChange: (event) => syncPlayer(event.target),
           onError: (event) => {
             setError(playerErrorMessage(event.data));
             setTitle(null);
             setBusy(false);
+            setTrack(null, false, false, false);
+            registerControls(null);
           },
         },
       });
@@ -147,6 +230,17 @@ export function FocusMusic({ showSavedLibrary = true }: { showSavedLibrary?: boo
     setSuggestSave(false);
   };
 
+  const transportControls = hasMedia ? (
+    <div className="flex shrink-0 items-center gap-1">
+      {canSkip ? <Button variant="ghost" size="icon" aria-label="Previous track" onClick={previous}><SkipBack className="h-4 w-4" /></Button> : null}
+      <Button variant="secondary" size="icon" aria-label={playing ? "Pause music" : "Play music"} onClick={toggle}>
+        {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+      </Button>
+      {canSkip ? <Button variant="ghost" size="icon" aria-label="Next track" onClick={next}><SkipForward className="h-4 w-4" /></Button> : null}
+      {canSkip ? <Button variant={shuffled ? "secondary" : "ghost"} size="icon" aria-label={shuffled ? "Turn shuffle off" : "Turn shuffle on"} aria-pressed={shuffled} onClick={shuffle}><Shuffle className="h-4 w-4" /></Button> : null}
+    </div>
+  ) : null;
+
   const card = (
     <Card className={`mx-auto w-full ${pathname === "/music" ? "max-w-3xl" : "max-w-md"} p-5`}>
       <div className="flex items-center justify-between gap-3">
@@ -172,9 +266,12 @@ export function FocusMusic({ showSavedLibrary = true }: { showSavedLibrary?: boo
       </div>
 
       {musicCollapsed ? (
-        <p className="mt-3 truncate text-sm text-muted">
-          {title ?? (musicUrl || "No YouTube link loaded")}
-        </p>
+        <div className="mt-3 flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate text-sm text-muted">
+            {hasMedia ? title ?? "YouTube playback" : musicUrl || "No YouTube link loaded"}
+          </p>
+          {transportControls}
+        </div>
       ) : null}
 
       <div className={cn(musicCollapsed && "hidden")}>
@@ -196,6 +293,7 @@ export function FocusMusic({ showSavedLibrary = true }: { showSavedLibrary?: boo
           </p>
         ) : null}
         {title ? <p className="mt-3 text-sm text-foreground">{title}</p> : null}
+        {transportControls ? <div className="mt-2">{transportControls}</div> : null}
         {loadedUrl ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button variant="secondary" size="sm" onClick={saveCurrent} disabled={loadedSaved}>
@@ -209,17 +307,7 @@ export function FocusMusic({ showSavedLibrary = true }: { showSavedLibrary?: boo
           </div>
         ) : null}
         <div className="relative mt-4 aspect-video overflow-hidden rounded-xl bg-background">
-          {loadedParsed?.ok && loadedParsed.value.kind === "playlist" ? (
-            <iframe
-              className="h-full w-full border-0"
-              src={`https://www.youtube.com/embed?listType=playlist&list=${encodeURIComponent(loadedParsed.value.playlistId)}&controls=1&origin=${encodeURIComponent(window.location.origin)}`}
-              title="YouTube playlist player"
-              allow="autoplay; encrypted-media; picture-in-picture"
-              allowFullScreen
-            />
-          ) : (
-            <div id={hostId} className="h-full w-full" />
-          )}
+          <div ref={playerContainerRef} className="absolute inset-0" />
           {!loadedUrl ? (
             <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm leading-6 text-muted">
               Paste a YouTube video, mix, podcast, or playlist. Some videos cannot be
@@ -234,6 +322,9 @@ export function FocusMusic({ showSavedLibrary = true }: { showSavedLibrary?: boo
             onClick={() => {
               playerRef.current?.destroy();
               playerRef.current = null;
+              playerContainerRef.current?.replaceChildren();
+              registerControls(null);
+              setTrack(null, false, false, false);
               setLoadedUrl("");
               setBusy(false);
               setTitle(null);
@@ -282,11 +373,5 @@ export function FocusMusic({ showSavedLibrary = true }: { showSavedLibrary?: boo
     </Card>
   );
 
-  if (pathname === "/") {
-    return dock ? createPortal(card, dock) : card;
-  }
-
-  // Keep the player mounted across navigation so playback can continue, while
-  // showing its controls only on Focus and Music.
-  return pathname === "/music" ? card : <div className="hidden">{card}</div>;
+  return portalMount ? createPortal(<div ref={cardRef} className="pointer-events-auto">{card}</div>, portalMount) : null;
 }

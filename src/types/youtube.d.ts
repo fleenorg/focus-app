@@ -24,6 +24,7 @@ declare global {
       origin?: string;
       list?: string;
       listType?: "playlist" | "user_uploads";
+      controls?: 0 | 1;
     }
 
     interface PlayerOptions {
@@ -51,6 +52,14 @@ declare global {
       getPlaylist(): string[] | null;
       cueVideoById(videoId: string): void;
       cuePlaylist(options: { listType: "playlist"; list: string }): void;
+      loadPlaylist(options: { listType: "playlist"; list: string | string[] }): void;
+      playVideo(): void;
+      pauseVideo(): void;
+      nextVideo(): void;
+      previousVideo(): void;
+      getPlayerState(): PlayerState;
+      getDuration(): number;
+      setShuffle(shufflePlaylist: boolean): void;
     }
   }
 }
