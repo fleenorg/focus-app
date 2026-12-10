@@ -59,6 +59,10 @@ declare global {
       previousVideo(): void;
       getPlayerState(): PlayerState;
       getDuration(): number;
+      getCurrentTime(): number;
+      getVolume(): number;
+      setVolume(volume: number): void;
+      seekTo(seconds: number, allowSeekAhead: boolean): void;
       setShuffle(shufflePlaylist: boolean): void;
     }
   }
