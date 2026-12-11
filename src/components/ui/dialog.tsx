@@ -11,6 +11,7 @@ interface DialogProps {
   onClose: () => void;
   children?: ReactNode;
   footer?: ReactNode;
+  className?: string;
 }
 
 export function Dialog({
@@ -20,6 +21,7 @@ export function Dialog({
   onClose,
   children,
   footer,
+  className,
 }: DialogProps) {
   useEffect(() => {
     if (!open) {
@@ -39,7 +41,7 @@ export function Dialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
       <button
         type="button"
         aria-label="Close dialog"
@@ -50,9 +52,7 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="dialog-title"
-        className={cn(
-          "relative z-10 w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-panel",
-        )}
+        className={cn("relative z-10 w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-panel", className)}
       >
         <h2 id="dialog-title" className="text-lg font-semibold text-foreground">
           {title}

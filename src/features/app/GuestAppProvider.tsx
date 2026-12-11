@@ -89,7 +89,11 @@ function parseMusicState(value: unknown): { lastUrl: string; collapsed: boolean;
           (item.kind === "video" || item.kind === "playlist") &&
           typeof item.url === "string" &&
           typeof item.title === "string" &&
-          typeof item.savedAt === "number",
+          typeof item.savedAt === "number" &&
+          (!("playlistId" in item) || typeof item.playlistId === "string") &&
+          (!("thumbnailUrl" in item) || item.thumbnailUrl === null || typeof item.thumbnailUrl === "string") &&
+          (!("description" in item) || typeof item.description === "string") &&
+          (!("videoCount" in item) || item.videoCount === null || typeof item.videoCount === "number"),
         )
       : [],
   };

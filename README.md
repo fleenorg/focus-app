@@ -53,7 +53,7 @@ Lumen writes JSON to `localStorage` under `lumen.v1.*` keys:
 
 This is not a backup. Clearing site data, using another browser, or another device will not keep your history. Use **Settings → Reset local data** to delete it on purpose.
 
-The app does not use cookies for storage.
+Guest profile data remains in localStorage. The YouTube playlist importer uses a separate short-lived, encrypted, HttpOnly cookie for its temporary access token; it is not part of the guest profile and is cleared after playlist browsing ends or the dialog closes.
 
 ## YouTube Focus Music
 
@@ -64,6 +64,40 @@ Paste a YouTube or YouTube Music URL and choose **Load**. Supported examples:
 - `https://www.youtube.com/playlist?list=PLAYLIST_ID`
 
 Playback uses the official YouTube IFrame Player API. Lumen does not download, extract, or re-host audio. Some videos cannot be embedded. Ads, age restrictions, and regional limits are controlled by YouTube. Loading the player may allow Google to collect data under Google’s policies. The player is independent of the timer: pausing a Pomodoro does not pause the music.
+
+### Import playlists from YouTube
+
+The Music page can import playlists owned by the Google account you authorize. Imports save playlist metadata and the canonical playlist URL to the existing local guest music library. They do not download or copy videos or audio. The API does not expose a user's complete list of playlists saved from other creators; continue to add those with the existing paste-a-link flow.
+
+#### Environment variables
+
+Copy `.env.example` to `.env.local` and fill in these server-only values. Do not commit `.env.local` or expose these variables with a `NEXT_PUBLIC_` prefix.
+
+```dotenv
+YOUTUBE_API_KEY=YOUR_API_KEY_HERE
+GOOGLE_CLIENT_ID=YOUR_GOOGLE_OAUTH_CLIENT_ID
+GOOGLE_CLIENT_SECRET=YOUR_GOOGLE_OAUTH_CLIENT_SECRET
+APP_URL=http://localhost:3000
+```
+
+For production, set `APP_URL` to the site's HTTPS origin (for example `https://focus.example.com`) with no trailing slash or path. Set the same values in your production host's server environment. The API key, OAuth client ID, and client secret are configured in Google Cloud Console; `APP_URL` is the origin being deployed.
+
+#### Google Cloud Console setup
+
+1. Create or select a Google Cloud project and enable **YouTube Data API v3** in **APIs & Services → Library**.
+2. Configure **Google Auth Platform** (or **APIs & Services → OAuth consent screen**): choose the audience that matches the app, add the app name, support email, and developer contact email, then add the `https://www.googleapis.com/auth/youtube.readonly` scope. This is read-only access used to list the signed-in account's own playlists.
+3. If the app is **External** and remains in **Testing**, add each Google account that will try the importer under **Audience → Test users**. Accounts not listed there cannot authorize while the app is in testing. Follow Google's verification and publishing steps before making an external app generally available.
+4. Create an OAuth client with application type **Web application**. Add these exact **Authorized redirect URIs**:
+   - Local: `http://localhost:3000/api/youtube/callback`
+   - Production: `https://YOUR_PRODUCTION_DOMAIN/api/youtube/callback`
+5. Copy the OAuth client ID to `GOOGLE_CLIENT_ID` and its secret to `GOOGLE_CLIENT_SECRET`. Create an API key and set it as `YOUTUBE_API_KEY`; restrict the key to **YouTube Data API v3**. The server sends this key only from its route handler.
+6. Copy `.env.example` to `.env.local`, set `APP_URL=http://localhost:3000`, and paste the credentials into `.env.local`. For production, set `APP_URL` to the production origin and add the same secrets in the host's environment settings.
+
+The callback uses OAuth authorization code flow with PKCE and a state check. The app requests online access and does not request a refresh token. The access token stays in a short-lived, encrypted, HttpOnly cookie dedicated to this import flow; playlist API calls happen on the server. The cookie is cleared after the last page of playlists is fetched or when the import dialog closes. Google credentials are never written to guest-profile local storage.
+
+#### Testing
+
+Run the app with `npm run dev`, sign into a Google account listed as a test user, then open **Music → Your library → Import from YouTube**. Test selection, importing, duplicate detection, cancellation, and manual URL import. For production, use the HTTPS `APP_URL`, register the matching production callback URI, and configure the OAuth consent screen and verification status for the intended audience.
 
 ## Architecture notes
 

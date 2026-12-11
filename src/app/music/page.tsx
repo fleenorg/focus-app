@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useGuestApp } from "@/features/app/GuestAppProvider";
 import { useMusicPlayback } from "@/features/music/MusicPlaybackContext";
 import { parseYouTubeUrl } from "@/features/music/youtube";
+import { YouTubePlaylistImporter } from "@/features/music/YouTubePlaylistImporter";
 import { cn } from "@/lib/cn";
 import { ArrowUpRight, AudioLines, Bookmark, ChevronLeft, ChevronRight, Disc3, Headphones, Library, ListMusic, Music2, Play, Radio, Video } from "lucide-react";
 import Image from "next/image";
@@ -30,6 +31,7 @@ export default function MusicPage() {
   const music = useMusicPlayback();
   const [shelf, setShelf] = useState<Shelf>("home");
   const [collapsed, setCollapsed] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const videos = useMemo(() => savedMusic.filter((item) => item.kind === "video"), [savedMusic]);
   const playlists = useMemo(() => savedMusic.filter((item) => item.kind === "playlist"), [savedMusic]);
   const navigation: { id: Shelf; label: string; icon: typeof Music2 }[] = [
@@ -41,7 +43,7 @@ export default function MusicPage() {
 
   const play = (url: string) => music.loadUrl(url);
   const savedCard = (item: (typeof savedMusic)[number]) => {
-    const image = artworkUrl(item.url);
+    const image = item.thumbnailUrl ?? artworkUrl(item.url);
     return <article key={item.id} className="group rounded-2xl border border-border bg-surface p-3 transition-colors hover:border-border-strong hover:bg-surface-2">
       <button type="button" className="relative block aspect-video w-full overflow-hidden rounded-xl bg-gradient-to-br from-accent/20 via-surface-3 to-surface-2 text-left" onClick={() => play(item.url)} aria-label={`Play ${item.title}`}>
         {image ? <Image src={image} alt="" fill unoptimized sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw" className="object-cover transition-transform duration-300 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center text-accent"><ListMusic className="h-8 w-8" /></div>}
@@ -77,11 +79,12 @@ export default function MusicPage() {
             <section aria-labelledby="saved-title"><div className="mb-4 flex items-end justify-between"><div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">Saved for later</p><h2 id="saved-title" className="mt-1 text-xl font-semibold">Your library</h2></div><button type="button" className="text-sm text-accent hover:underline" onClick={() => setShelf("library")}>See all</button></div>{savedMusic.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{savedMusic.slice(0, 3).map(savedCard)}</div> : <div className="rounded-2xl border border-dashed border-border bg-surface/40 p-5"><p className="text-sm font-medium">Your library is ready for something good</p><p className="mt-1 text-sm text-muted">Load a YouTube video or playlist, then save it from the player.</p></div>}</section>
           </> : null}
 
-          {shelf === "library" ? <section id="music-library"><div className="mb-5"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">Your saved listening</p><h1 className="mt-1 text-2xl font-semibold">Your library</h1><p className="mt-1 text-sm text-muted">Saved music stays on this device with your guest profile.</p></div>{savedMusic.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{savedMusic.map(savedCard)}</div> : <div className="rounded-3xl border border-dashed border-border bg-surface/40 p-8 text-center"><Library className="mx-auto h-8 w-8 text-accent" /><h2 className="mt-3 font-semibold">Your library is empty</h2><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted">Load a YouTube video or playlist from the player and save it here for easy access.</p></div>}</section> : null}
+          {shelf === "library" ? <section id="music-library"><div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">Your saved listening</p><h1 className="mt-1 text-2xl font-semibold">Your library</h1><p className="mt-1 text-sm text-muted">Saved music stays on this device with your guest profile.</p></div><Button variant="secondary" onClick={() => setImportOpen(true)}><Video className="h-4 w-4 text-red-400" />Import from YouTube</Button></div>{savedMusic.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{savedMusic.map(savedCard)}</div> : <div className="rounded-3xl border border-dashed border-border bg-surface/40 p-8 text-center"><Library className="mx-auto h-8 w-8 text-accent" /><h2 className="mt-3 font-semibold">Your library is empty</h2><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted">Load a YouTube video or playlist from the player and save it here for easy access.</p></div>}</section> : null}
           {shelf === "playlists" ? <section><div className="mb-5"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">Long-form listening</p><h1 className="mt-1 text-2xl font-semibold">Saved playlists</h1></div>{playlists.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{playlists.map(savedCard)}</div> : <div className="rounded-3xl border border-dashed border-border bg-surface/40 p-8 text-center"><ListMusic className="mx-auto h-8 w-8 text-accent" /><h2 className="mt-3 font-semibold">No saved playlists yet</h2><p className="mt-2 text-sm text-muted">Playlists you save from the player will appear here.</p></div>}</section> : null}
           {shelf === "videos" ? <section><div className="mb-5"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">Return to a favorite session</p><h1 className="mt-1 text-2xl font-semibold">Saved videos</h1></div>{videos.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{videos.map(savedCard)}</div> : <div className="rounded-3xl border border-dashed border-border bg-surface/40 p-8 text-center"><Video className="mx-auto h-8 w-8 text-accent" /><h2 className="mt-3 font-semibold">No saved videos yet</h2><p className="mt-2 text-sm text-muted">Videos you save from the player will appear here.</p></div>}</section> : null}
         </div>
       </div>
+      <YouTubePlaylistImporter open={importOpen} onOpen={() => { setShelf("library"); setImportOpen(true); }} onClose={() => setImportOpen(false)} />
     </section>
   );
 }
