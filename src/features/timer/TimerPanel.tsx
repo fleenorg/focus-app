@@ -11,7 +11,8 @@ import { QuickAddControls } from "@/features/timer/QuickAddControls";
 import { cn } from "@/lib/cn";
 import { sessionLabel } from "@/lib/time";
 import type { SessionType } from "@/types/domain";
-import { Maximize2, Minimize2, Pause, Play, RotateCcw, SkipForward } from "lucide-react";
+import { Maximize2, Minimize2, Pause, Play, RotateCcw, SkipForward, SkipBack, Shuffle } from "lucide-react";
+import { useMusicPlayback } from "@/features/music/MusicPlaybackContext";
 
 const MODES: SessionType[] = ["focus", "shortBreak", "longBreak"];
 
@@ -19,6 +20,7 @@ export function TimerPanel() {
   const { timer, dispatchTimer, tasks, activeTaskId, ready, settings } = useGuestApp();
   const { stageRef, isFullscreen, chromeVisible, toggleFullscreen } = useFullscreen();
   const { notify } = useToast();
+  const music = useMusicPlayback();
   const activeTask = tasks.find((task) => task.id === activeTaskId);
   const primaryLabel =
     timer.status === "running" ? "Pause" : timer.status === "paused" ? "Resume" : "Start";
@@ -75,6 +77,22 @@ export function TimerPanel() {
             {activeTask ? ` · ${activeTask.title}` : ""}
           </p>
         )}
+
+        {isFullscreen && music.hasMedia ? (
+          <div className="mb-8 flex max-w-[min(90vw,48rem)] flex-col items-center gap-3 text-center">
+            <p className="truncate text-base font-medium text-foreground sm:text-lg" title={music.title ?? undefined}>
+              {music.title ?? "YouTube playback"}
+            </p>
+            <div className={cn("flex items-center gap-2 transition-opacity duration-700", !chromeVisible && "pointer-events-none opacity-0")}>
+              {music.canSkip ? <Button variant="ghost" size="icon" aria-label="Previous track" onClick={music.previous}><SkipBack className="h-4 w-4" /></Button> : null}
+              <Button variant="secondary" size="icon" aria-label={music.playing ? "Pause music" : "Play music"} onClick={music.toggle}>
+                {music.playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+              </Button>
+              {music.canSkip ? <Button variant="ghost" size="icon" aria-label="Next track" onClick={music.next}><SkipForward className="h-4 w-4" /></Button> : null}
+              {music.canSkip ? <Button variant={music.shuffled ? "secondary" : "ghost"} size="icon" aria-label={music.shuffled ? "Turn shuffle off" : "Turn shuffle on"} aria-pressed={music.shuffled} onClick={music.shuffle}><Shuffle className="h-4 w-4" /></Button> : null}
+            </div>
+          </div>
+        ) : null}
 
         <ClockDisplay
           style={settings.timerStyle}

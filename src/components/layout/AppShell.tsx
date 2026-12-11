@@ -9,7 +9,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-full flex-col">
       <TabPresence />
       <Header />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-36 pt-6 sm:px-6 sm:pt-8">
         {children}
       </main>
       <div className="contents">

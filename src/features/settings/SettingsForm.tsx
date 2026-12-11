@@ -101,7 +101,7 @@ export function SettingsForm() {
               {CLOCK_STYLE_OPTIONS.map((option) => (
                 <label
                   key={option.id}
-                  className="cursor-pointer rounded-lg border border-border p-4 transition-colors hover:border-accent"
+                  className="cursor-pointer rounded-lg border border-border p-4 transition-colors hover:bg-surface-subtle hover:border-muted has-[:checked]:border-accent has-[:checked]:bg-accent/10 has-[:checked]:ring-1 has-[:checked]:ring-accent"
                 >
                   <input
                     type="radio"

@@ -70,6 +70,10 @@ export interface SavedMusicItem {
   url: string;
   title: string;
   savedAt: number;
+  playlistId?: string;
+  thumbnailUrl?: string | null;
+  description?: string;
+  videoCount?: number | null;
 }
 
 export interface UiPrefs {
